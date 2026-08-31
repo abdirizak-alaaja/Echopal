@@ -75,6 +75,7 @@ function Rooms() {
     const CreateRoomNow=()=>{
       const {setRooming , setCreating} = useAuthContext()
       const [textValue , setValue] = useState('')
+      const [isPrivate , setIsPrivate] = useState(false)
       const {user} = useAuthContext()
       const logout = ()=>{
         localStorage.clear()
@@ -84,9 +85,9 @@ function Rooms() {
             e.preventDefault()
             if (textValue.length >0 && !user.isGuest){
 
-              await CreateNewRoom(textValue , user)
+              await CreateNewRoom(textValue , user , isPrivate)
 
-              await JoinUserToRoom(user.photoURL , user.uid ,user.displayName , user.uid)
+              await JoinUserToRoom(user.photoURL , user.uid ,user.displayName , user.uid , 'super')
               localStorage.setItem('RoomID' , user.uid)
               setRooming(localStorage.getItem('RoomID') ? true:false)
               setCreating(false)
@@ -118,8 +119,22 @@ function Rooms() {
                 </div>
               }
 
-              <input onChange={(e)=> setValue(e.target.value)} 
+              <input onChange={(e)=> setValue(e.target.value)}
               className=' bg-transparent border-red-400 border  outline-none rounded-[0.5rem] p-3 text-white' type="text" placeholder='Room Title ' />
+
+              <label className='flex items-center gap-2 justify-center cursor-pointer select-none'>
+                <input type='checkbox' checked={isPrivate}
+                onChange={(e)=> setIsPrivate(e.target.checked)}
+                className='w-[18px] h-[18px] accent-red-500' />
+                Private room <box-icon name='lock-alt' color={'white'} size={'18px'}></box-icon>
+              </label>
+
+              {
+                isPrivate && <p className='text-[#999] text-sm text-left'>
+                  Anyone can request to join, but they'll only get in once you approve their request from inside the room.
+                </p>
+              }
+
               <button
               className={`bg-red-500 p-3 rounded-[0.5rem] ${user.isGuest &&  'cursor-not-allowed bg-transparent border'}`}
               >

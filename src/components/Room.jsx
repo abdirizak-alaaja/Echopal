@@ -1,14 +1,14 @@
 import React, { useState } from 'react'
-import { Home, Users, Radio } from 'lucide-react'
+import { Home, Users, Radio, Lock } from 'lucide-react'
 import { useAuthContext } from '../Context/Context'
-import { JoinUserToRoom } from '../database'
+import { JoinUserToRoom, CanJoinRoom, RequestToJoinRoom } from '../database'
 
 function Room({ data: room }) {
   const { setRooming, user } = useAuthContext()
   const [isHovered, setIsHovered] = useState(false)
   const [ripples, setRipples] = useState([])
 
-  const joiningRoom = (e) => {
+  const joiningRoom = async (e) => {
     // Ripple animation
     const rect = e.currentTarget.getBoundingClientRect()
     const size = 100
@@ -20,10 +20,29 @@ function Room({ data: room }) {
       setRipples((prev) => prev.filter((r) => r.id !== newRipple.id))
     }, 600)
 
-    // Actual room join logic
-    JoinUserToRoom(user.photoURL, user.uid, user.displayName, room.key, 'user')
-    setRooming(true)
-    localStorage.setItem('RoomID', room.key)
+    const status = await CanJoinRoom(room.key, user.uid)
+
+    if (status.allowed) {
+      JoinUserToRoom(user.photoURL, user.uid, user.displayName, room.key, 'user')
+      setRooming(true)
+      localStorage.setItem('RoomID', room.key)
+      return
+    }
+
+    if (status.reason === 'banned' || status.reason === 'private') {
+      if (status.hasPendingRequest) {
+        alert('Your request to join is pending approval from the host.')
+        return
+      }
+      const message = status.reason === 'banned'
+        ? "You've been removed from this room. Send a request to the host to rejoin?"
+        : 'This is a private room. Send a request to the host to join?'
+      const wantsToRequest = confirm(message)
+      if (wantsToRequest) {
+        await RequestToJoinRoom(room.key, user.uid, user.displayName, user.photoURL)
+        alert('Request sent! You can join once the host approves it.')
+      }
+    }
   }
 
   const userCount = room.users ? Object.values(room.users).length : 0
@@ -86,7 +105,8 @@ function Room({ data: room }) {
       {/* Main Content */}
       <div className="p-6 space-y-6">
         {/* Title */}
-        <h2 className="text-xl font-bold text-white truncate pr-8 group-hover:text-transparent group-hover:bg-clip-text group-hover:bg-gradient-to-r group-hover:from-red-400 group-hover:to-rose-400 transition-all duration-300">
+        <h2 className="flex items-center gap-2 text-xl font-bold text-white truncate pr-8 group-hover:text-transparent group-hover:bg-clip-text group-hover:bg-gradient-to-r group-hover:from-red-400 group-hover:to-rose-400 transition-all duration-300">
+          {room.private && <Lock size={16} className="shrink-0 text-white/70" />}
           {room.title}
         </h2>
 
@@ -165,7 +185,7 @@ function Room({ data: room }) {
                 : '0 4px 16px rgba(239,68,68,0.2)',
             }}
           >
-            Join Room
+            {room.requests && room.requests[user.uid] ? 'Request Pending' : 'Join Room'}
           </div>
         </div>
 

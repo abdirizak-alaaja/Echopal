@@ -5,10 +5,11 @@ import Users from './Users'
 import Profile from './Profile'
 import { CheckAndCloseRoom, RemoveUserFromRoom, getRoomTitle } from '../database'
 import Chatts from './Chatts'
+import Requests from './Requests'
 
 function MainRoom() {
     const {setRooming , user} = useAuthContext()
-    const {mic , setMic , ProfileOpen , LeaveChanel , initRtc , chatting , setChatting} = useRoomContext()
+    const {mic , setMic , ProfileOpen , LeaveChanel , initRtc , chatting , setChatting , roomData , isOwner , pendingRequests , requestsOpen , setRequestsOpen} = useRoomContext()
     const [RoomTitle , setTitle] = useState('')
     const LeaveRoom=()=>{
         LeaveChanel()
@@ -39,15 +40,30 @@ function MainRoom() {
             <h2 className="logo font-medium text-2xl">
                 Echo<span className='text-red-500'>Pal</span><box-icon name='podcast' color={'white'}></box-icon>
             </h2>
-            <div className="live-indicator">
-            🔴 Live Now
+            <div className="flex items-center gap-3">
+                {
+                    isOwner && <button onClick={()=> setRequestsOpen(!requestsOpen)}
+                    className='relative bg-[#252525] w-[36px] h-[36px] rounded-full flex items-center justify-center'>
+                        <box-icon name='bell' color={'white'} size={'20px'}></box-icon>
+                        {
+                            pendingRequests.length > 0 &&
+                            <span className='absolute -top-1 -right-1 bg-red-500 text-white text-[10px] w-[18px] h-[18px] rounded-full flex items-center justify-center'>
+                                {pendingRequests.length}
+                            </span>
+                        }
+                    </button>
+                }
+                <div className="live-indicator">
+                🔴 Live Now
+                </div>
             </div>
             </header>
 
                 {/* title-of-the-room  */}
             <h2 className="title flex items-center font-medium gap-3">
-            
-            <span className='border-l-4 px-2 border-red-500 font-medium'>
+
+            <span className='flex items-center gap-2 border-l-4 px-2 border-red-500 font-medium'>
+                {roomData.private && <box-icon name='lock-alt' color={'white'} size={'18px'}></box-icon>}
                 {RoomTitle && RoomTitle}
                 </span>
             </h2>
@@ -98,6 +114,8 @@ function MainRoom() {
             {ProfileOpen && <Profile/>}
 
             {chatting && <Chatts title={RoomTitle}/>}
+
+            {requestsOpen && <Requests/>}
 
 
     </div>

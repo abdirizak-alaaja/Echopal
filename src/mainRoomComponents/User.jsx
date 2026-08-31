@@ -34,7 +34,7 @@ function User(props) {
 
 
     const handleProfile=()=>{
-        setPop({name:name , photo:photo , uid:uid , city:city , country:country})
+        setPop({name:name , photo:photo , uid:uid , city:city , country:country , role:props.type})
         setProfile(true)
     }
 
@@ -50,12 +50,12 @@ function User(props) {
     return (
     <div className=' w-fit p-2 flex flex-col items-center justify-center gap-2 relative'>
 
-            {/* {
+            {
                 roles.super &&  <span className='badge absolute border top-0 right-0 bg-[#353535] w-[30px] h-[30px] rounded-full flex items-center justify-center' >👑</span>
-            } */}
-            {/* {
+            }
+            {
                 roles.mod &&  <span className='badge absolute border top-0 right-0 bg-[#353535] w-[30px] h-[30px] rounded-full flex items-center justify-center' >🛡️</span>
-            } */}
+            }
         <div onClick={()=> handleProfile()}
         className={`img-container cursor-pointer w-[80px] h-[80px] rounded-[30%] overflow-hidden ${(activeSpeakers && activeSpeakers.includes(uid)) ? 'border-red-500' : 'border-white'} border-2`}>
             <img src={photo} />

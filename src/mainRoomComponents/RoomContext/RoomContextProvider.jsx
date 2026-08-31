@@ -1,6 +1,7 @@
-import React, { createContext, useContext, useEffect, useState } from 'react'
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { useAuthContext } from '../../Context/Context'
-import { setMicState } from '../../database'
+import { setMicState, database } from '../../database'
+import { ref, onValue } from 'firebase/database'
 
 import AgoraRTC from 'agora-rtc-sdk-ng'
 import InRoomSound from '../../assets/sounds/in-room.wav'
@@ -14,10 +15,45 @@ function RoomContextProvider({children}) {
     const [mic , setMic] = useState(true)
     const [ProfileOpen , setProfile]=useState(false)
     const [PopProfile , setPop] = useState({})
-    const {user} = useAuthContext()
+    const {user , setRooming} = useAuthContext()
     const [activeSpeakers , setSpeakers] =useState([])
     const RoomTitle = "Hello world!"
     const [chatting , setChatting] = useState(false)
+    const [requestsOpen , setRequestsOpen] = useState(false)
+    const [roomData , setRoomData] = useState({})
+    const leavingRef = useRef(false)
+    const hasJoinedRef = useRef(false)
+
+    const isOwner = !!(roomData.ownerId && user.uid && roomData.ownerId === user.uid)
+    const pendingRequests = roomData.requests ? Object.values(roomData.requests) : []
+
+    useEffect(()=>{
+      const roomID = localStorage.getItem('RoomID')
+      if (!roomID) return
+
+      const roomRef = ref(database, `Rooms/${roomID}`)
+      const unsubRoom = onValue(roomRef, (snap)=>{
+        setRoomData(snap.val() || {})
+      })
+
+      const selfRef = ref(database, `Rooms/${roomID}/users/${user.uid}`)
+      const unsubSelf = onValue(selfRef, (snap)=>{
+        if (snap.exists()){
+          hasJoinedRef.current = true
+        } else if (hasJoinedRef.current && !leavingRef.current) {
+          leavingRef.current = true
+          LeaveChanel()
+          localStorage.removeItem('RoomID')
+          setRooming(false)
+          alert('You have been removed from this room by the host.')
+        }
+      })
+
+      return ()=>{
+        unsubRoom()
+        unsubSelf()
+      }
+    },[])
 
 
     const appID = 'bd8e061fa8a54f47b9c530538662bcad'
@@ -124,7 +160,7 @@ function RoomContextProvider({children}) {
       setMicState(user.uid , roomID , !mic)
     } ,[mic , audioTracks.LocalAudioTrack])
 
-    const value = {mic , setMic , ProfileOpen , setProfile   , RoomTitle , setPop , PopProfile , LeaveChanel , activeSpeakers , initRtc , chatting , setChatting}
+    const value = {mic , setMic , ProfileOpen , setProfile   , RoomTitle , setPop , PopProfile , LeaveChanel , activeSpeakers , initRtc , chatting , setChatting , roomData , isOwner , pendingRequests , requestsOpen , setRequestsOpen}
   return (
     <roomContext.Provider value={value}>
                 {children}

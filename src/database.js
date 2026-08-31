@@ -17,17 +17,17 @@ export const database = getDatabase(app);
 
 
 
-export const JoinUserToRoom = (photo , userID , name , RoomID) => {
+export const JoinUserToRoom = (photo , userID , name , RoomID, role = 'user') => {
 
   const location = JSON.parse(localStorage.getItem('location'))
 
 
   const messagesRef = ref(database, `Rooms/${RoomID}/users/${userID}` );
   set(messagesRef, {
-    name : name, 
+    name : name,
     uid : userID,
     photo:photo,
-    // role :roleM,
+    role: role,
     muted:true,
     timestamp: serverTimestamp(),
     city: location.City,
@@ -50,13 +50,16 @@ export const setMicState = (userID, RoomID, mic) => {
 };
 
 
-export const CreateNewRoom = (Roomtitle , user) => {
+export const CreateNewRoom = (Roomtitle , user, isPrivate = false) => {
     const messagesRef = ref(database, `Rooms/${user.uid}/` );
+
     set(messagesRef, {
         title : Roomtitle,
-        timestamp : serverTimestamp() , 
+        timestamp : serverTimestamp() ,
         creator:user.displayName,
-        userPhoto:user.photoURL
+        userPhoto:user.photoURL,
+        ownerId: user.uid,
+        private: !!isPrivate
     }).then(() => {
       //
     }).catch((error) => {
@@ -64,6 +67,98 @@ export const CreateNewRoom = (Roomtitle , user) => {
     }).finally(()=>{
     })
   };
+
+
+// Determines whether a user may enter a room right now. A user is blocked
+// either because they were kicked (banned) or because the room is private
+// and they haven't been approved (invited) yet - in both cases they can
+// send a join request that the room owner approves or denies.
+export const CanJoinRoom = async (RoomID, userID) => {
+  const roomRef = ref(database, `Rooms/${RoomID}`);
+
+  try {
+    const snapshot = await get(roomRef);
+    if (!snapshot.exists()) {
+      return { allowed: false, reason: 'not-found' };
+    }
+
+    const room = snapshot.val();
+    const hasPendingRequest = !!(room.requests && room.requests[userID]);
+
+    if (room.banned && room.banned[userID]) {
+      return { allowed: false, reason: 'banned', hasPendingRequest };
+    }
+
+    if (room.private && room.ownerId !== userID && !(room.invited && room.invited[userID])) {
+      return { allowed: false, reason: 'private', hasPendingRequest };
+    }
+
+    return { allowed: true };
+  } catch (error) {
+    console.error('Error checking room access:', error);
+    return { allowed: false, reason: 'error' };
+  }
+};
+
+
+export const KickUserFromRoom = (RoomID, targetUid, targetData = {}) => {
+  const updates = {};
+  updates[`Rooms/${RoomID}/users/${targetUid}`] = null;
+  updates[`Rooms/${RoomID}/requests/${targetUid}`] = null;
+  updates[`Rooms/${RoomID}/banned/${targetUid}`] = {
+    name: targetData.name || null,
+    photo: targetData.photo || null,
+    uid: targetUid,
+    timestamp: serverTimestamp()
+  };
+
+  return update(ref(database), updates).catch((error) => {
+    console.error('Error kicking user:', error);
+  });
+};
+
+
+// Used both for a first-time request to enter a private room and for a
+// kicked user asking to come back - the owner approves/denies either way.
+export const RequestToJoinRoom = (RoomID, userID, name, photo) => {
+  const requestRef = ref(database, `Rooms/${RoomID}/requests/${userID}`);
+  return set(requestRef, {
+    name,
+    photo,
+    uid: userID,
+    timestamp: serverTimestamp()
+  }).catch((error) => {
+    console.error('Error requesting to join room:', error);
+  });
+};
+
+
+export const ApproveJoinRequest = (RoomID, userID) => {
+  const updates = {};
+  updates[`Rooms/${RoomID}/invited/${userID}`] = true;
+  updates[`Rooms/${RoomID}/banned/${userID}`] = null;
+  updates[`Rooms/${RoomID}/requests/${userID}`] = null;
+
+  return update(ref(database), updates).catch((error) => {
+    console.error('Error approving join request:', error);
+  });
+};
+
+
+export const DenyJoinRequest = (RoomID, userID) => {
+  const requestRef = ref(database, `Rooms/${RoomID}/requests/${userID}`);
+  return remove(requestRef).catch((error) => {
+    console.error('Error denying join request:', error);
+  });
+};
+
+
+export const SetUserRole = (RoomID, userID, role) => {
+  const userRef = ref(database, `Rooms/${RoomID}/users/${userID}`);
+  return update(userRef, { role }).catch((error) => {
+    console.error('Error updating user role:', error);
+  });
+};
 
   
 export const CloseRoom=(RoomID)=>{
